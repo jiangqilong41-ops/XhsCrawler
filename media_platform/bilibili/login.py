@@ -117,7 +117,7 @@ class BilibiliLogin(AbstractLogin):
         pass
 
     async def login_by_cookies(self):
-        utils.logger.info("[BilibiliLogin.login_by_qrcode] Begin login bilibili by cookie ...")
+        utils.logger.info("[BilibiliLogin.login_by_cookies] Begin login bilibili by cookie ...")
         for key, value in utils.convert_str_cookie_to_dict(self.cookie_str).items():
             await self.browser_context.add_cookies([{
                 'name': key,

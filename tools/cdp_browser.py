@@ -371,7 +371,7 @@ class CDPBrowserManager:
                         if pages is not None:
                             await self.browser_context.close()
                             utils.logger.info("[CDPBrowserManager] Browser context closed")
-                    except:
+                    except Exception:
                         utils.logger.debug("[CDPBrowserManager] Browser context already closed")
                 except Exception as context_error:
                     # Only log warning if error is not due to already being closed
