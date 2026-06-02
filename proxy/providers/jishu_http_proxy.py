@@ -103,7 +103,7 @@ def new_jisu_http_proxy() -> JiSuHttpProxy:
 
     """
     return JiSuHttpProxy(
-        key=os.getenv("jisu_key", ""),  # Get JiSu HTTP IP extraction key value through environment variable
-        crypto=os.getenv("jisu_crypto", ""),  # Get JiSu HTTP IP extraction encryption signature through environment variable
+        key=os.getenv("JISU_KEY") or os.getenv("jisu_key", ""),  # Get JiSu HTTP IP extraction key value through environment variable
+        crypto=os.getenv("JISU_CRYPTO") or os.getenv("jisu_crypto", ""),  # Get JiSu HTTP IP extraction encryption signature through environment variable
         time_validity_period=30  # 30 minutes (maximum validity)
     )

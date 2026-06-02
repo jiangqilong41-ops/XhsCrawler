@@ -151,14 +151,14 @@ def new_kuai_daili_proxy() -> KuaiDaiLiProxy:
     """
     Construct KuaiDaili HTTP instance
     Supports two environment variable naming formats:
-    1. Uppercase format: KDL_SECERT_ID, KDL_SIGNATURE, KDL_USER_NAME, KDL_USER_PWD
+    1. Uppercase format: KDL_SECRET_ID, KDL_SIGNATURE, KDL_USER_NAME, KDL_USER_PWD
     2. Lowercase format: kdl_secret_id, kdl_signature, kdl_user_name, kdl_user_pwd
     Prioritize uppercase format, use lowercase format if not exists
     Returns:
 
     """
     # Support both uppercase and lowercase environment variable formats, prioritize uppercase
-    kdl_secret_id = os.getenv("KDL_SECERT_ID") or os.getenv("kdl_secret_id", "your_kuaidaili_secret_id")
+    kdl_secret_id = os.getenv("KDL_SECRET_ID") or os.getenv("KDL_SECERT_ID") or os.getenv("kdl_secret_id", "your_kuaidaili_secret_id")
     kdl_signature = os.getenv("KDL_SIGNATURE") or os.getenv("kdl_signature", "your_kuaidaili_signature")
     kdl_user_name = os.getenv("KDL_USER_NAME") or os.getenv("kdl_user_name", "your_kuaidaili_username")
     kdl_user_pwd = os.getenv("KDL_USER_PWD") or os.getenv("kdl_user_pwd", "your_kuaidaili_password")
