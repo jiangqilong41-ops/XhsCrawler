@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="description" content="企业数据平台登录页，用于访问采集控制台、数据看板与用户管理。">
+    <meta name="format-detection" content="telephone=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>企业数据平台 - 登录</title>
+    <!-- 引入Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入Vue3 -->
+    <script
+        src="https://cdn.jsdelivr.net/npm/vue@3.5.30/dist/vue.global.js"
+        integrity="sha384-S+8R5hZiuZW8+4Rc3x1CISNxf4/Znrnt8FKFuI6JYmfMLI37X3d+LKPDnprqWaTT"
+        crossorigin="anonymous"
+    ></script>
+    <!-- 引入Font Awesome图标库 -->
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+        integrity="sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw=="
+        crossorigin="anonymous"
+    >
+    <!-- 引入Toast插件 -->
+    <script src="/html/js/toast-plugin.js?v=20231224"></script>
+    <style>
+        /* 按钮悬停效果 */
+        .btn-hover {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateY(0);
+        }
+        
+        .btn-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(102, 126, 234, 0.4), 0 10px 10px -5px rgba(102, 126, 234, 0.2);
+        }
+        
+        /* 卡片浮动效果 */
+        .card-float {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .card-float:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        
+        /* 防止Vue初始化时的闪现 */
+        [v-cloak] {
+            display: none !important;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+    <!-- 背景装饰 -->
+        <div class="fixed inset-0 bg-gray-100 -z-10"></div>
+    
+    <div id="app" v-cloak class="w-full max-w-md">
+        <!-- 卡片容器 -->
+        <div class="bg-white/95 backdrop-blur-sm rounded-2xl shadow-xl p-8 card-float">
+            <!-- 标题 -->
+            <h1 class="text-3xl font-bold text-center bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent mb-2 flex items-center justify-center">
+                <i class="fas fa-user-lock mr-3"></i> 登录企业数据平台
+            </h1>
+            
+            <!-- 登录表单 -->
+            <form @submit.prevent="handleLogin" class="space-y-6">
+                <!-- 用户名输入 -->
+                <div class="space-y-2">
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <i class="fas fa-user h-5 w-5 text-gray-400"></i>
+                    </div>
+                        <input 
+                            type="text" 
+                            id="username" 
+                            v-model="username" 
+                            required 
+                            class="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl outline-none bg-gray-50 placeholder-gray-400"
+                            placeholder="请输入用户名"
+                        >
+                    </div>
+                </div>
+                
+                <!-- 密码输入 -->
+                <div class="space-y-2">
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <i class="fas fa-lock h-5 w-5 text-gray-400"></i>
+                    </div>
+                        <input 
+                            type="password" 
+                            id="password" 
+                            v-model="password" 
+                            required 
+                            class="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl outline-none bg-gray-50 placeholder-gray-400"
+                            placeholder="请输入密码"
+                        >
+                    </div>
+                </div>
+                
+                <!-- 登录按钮 -->
+                <button 
+                    type="submit" 
+                    :disabled="loading"
+                    class="w-full py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-semibold rounded-xl shadow-lg btn-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-70 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none"
+                >
+                    <span class="flex items-center justify-center">
+                        <i v-if="!loading" class="fas fa-sign-in-alt w-5 h-5 mr-2"></i>
+                        <i v-else class="fas fa-spinner fa-spin w-5 h-5 mr-2"></i>
+                        {{ loading ? '登录中...' : '登录' }}
+                    </span>
+                </button>
+                
+
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        const DEFAULT_POST_LOGIN_PATH = '/index.html';
+
+        function clearAuthStorage() {
+            localStorage.removeItem('user_info');
+        }
+        
+        // 生成设备指纹
+        function generateDeviceId() {
+            // 检查是否已有设备指纹
+            let deviceId = localStorage.getItem('device_id');
+            if (deviceId) {
+                return deviceId;
+            }
+            
+            // 生成新的设备指纹（基于浏览器特征）
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            let canvasData = 'canvas-unavailable';
+            if (ctx) {
+                ctx.textBaseline = 'top';
+                ctx.font = '14px Arial';
+                ctx.fillText('Device Fingerprint', 2, 2);
+                canvasData = canvas.toDataURL();
+            }
+            
+            const fingerprint = [
+                navigator.userAgent,
+                navigator.language,
+                screen.colorDepth,
+                screen.width + 'x' + screen.height,
+                new Date().getTimezoneOffset(),
+                canvasData
+            ].join('|');
+            
+            // 简单哈希函数
+            let hash = 0;
+            for (let i = 0; i < fingerprint.length; i++) {
+                const char = fingerprint.charCodeAt(i);
+                hash = ((hash << 5) - hash) + char;
+                hash = hash & hash;
+            }
+            
+            deviceId = 'device_' + Math.abs(hash).toString(36) + '_' + Date.now();
+            localStorage.setItem('device_id', deviceId);
+            return deviceId;
+        }
+        
+        // 创建Vue应用
+        const app = createApp({
+            data() {
+                return {
+                    username: '',
+                    password: '',
+                    loading: false
+                };
+            },
+            mounted() {
+                this.restoreSession();
+            },
+            methods: {
+                async restoreSession() {
+                    this.loading = true;
+                    try {
+                        const response = await fetch('/api/login/me', {
+                            method: 'GET',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            }
+                        });
+
+                        if (!response.ok) {
+                            if (response.status === 401 || response.status === 403) {
+                                throw new Error('登录态已失效');
+                            }
+                            throw new Error(`登录态校验失败: HTTP ${response.status}`);
+                        }
+
+                        const data = await response.json();
+                        const userInfo = {
+                            ...data,
+                            userType: data.permission === '管理员' ? '管理员' : (data.permission === '经理' ? '经理' : '普通用户')
+                        };
+                        const persistedUserInfo = {
+                            ...userInfo,
+                            account_key: undefined
+                        };
+                        localStorage.setItem('user_info', JSON.stringify(persistedUserInfo));
+                        window.location.replace(DEFAULT_POST_LOGIN_PATH);
+                    } catch (error) {
+                        if (error?.message === '登录态已失效') {
+                            clearAuthStorage();
+                        } else {
+                            console.warn('恢复登录态失败，保留本地认证信息等待后续重试:', error);
+                        }
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+                handleLogin() {
+                    if (this.loading) {
+                        return;
+                    }
+                    if (this.username && this.password) {
+                        // 验证密码长度
+                        if (this.password.length < 6) {
+                            this.$toast.error('密码长度必须大于等于6位');
+                            return;
+                        }
+                        
+                        this.loading = true;
+                        
+                        // 创建表单数据
+                        const formData = new URLSearchParams();
+                        formData.append('username', this.username);
+                        formData.append('password', this.password);
+                        formData.append('grant_type', 'password');
+                        formData.append('scope', '');
+                        
+                        // 获取设备指纹
+                        const deviceId = generateDeviceId();
+                        
+                        // 发送登录请求
+                        fetch('/api/login/token', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/x-www-form-urlencoded',
+                                'X-Device-Id': deviceId
+                            },
+                            body: formData
+                        })
+                        .then(response => {
+                            if (!response.ok) {
+                                return response.json().then(err => {
+                                    // 优先读取 message，然后 detail
+                                    const msg = err?.message || err?.detail || '登录失败';
+                                    throw new Error(msg);
+                                }).catch((e) => {
+                                    if (e.message) throw e;
+                                    throw new Error('登录失败');
+                                });
+                            }
+                            return response.json();
+                        })
+                        .then(data => {
+                            // 登录成功，保存token和用户信息
+                            // 添加userType字段映射，与Header.js保持一致
+                            const userInfo = {
+                                ...data,
+                                userType: data.permission === '管理员' ? '管理员' : (data.permission === '经理' ? '经理' : '普通用户')
+                            };
+                            const persistedUserInfo = {
+                                ...userInfo,
+                                account_key: undefined
+                            };
+                            localStorage.setItem('user_info', JSON.stringify(persistedUserInfo));
+                            
+                            // 显示成功提示
+                            this.$toast.success(`登录成功！欢迎 ${data.name}`);
+                            
+                            setTimeout(() => {
+                                window.location.replace(DEFAULT_POST_LOGIN_PATH);
+                            }, 1500);
+                        })
+                        .catch(error => {
+                            // 登录失败，显示错误提示
+                            clearAuthStorage();
+                            this.$toast.error(error?.message || '用户名或密码错误');
+                            console.error('登录失败:', error);
+                        })
+                        .finally(() => {
+                            this.loading = false;
+                        });
+                    } else {
+                        this.$toast.error('请输入用户名和密码');
+                    }
+                }
+            }
+        });
+        
+        app.use(ToastPlugin);
+        app.mount('#app');
+    </script>
+    
+
+</body>
+</html>

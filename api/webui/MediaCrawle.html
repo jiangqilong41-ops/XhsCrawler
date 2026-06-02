@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="企业数据平台采集控制台，用于管理采集任务、查看运行状态与进入数据看板。" />
+    <title>企业数据平台 - 采集控制台</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+      (async function () {
+        try {
+          const response = await fetch('/api/login/me', {
+            method: 'GET',
+            headers: {
+              'Content-Type': 'application/json'
+            }
+          });
+          if (response.ok) {
+            const data = await response.json().catch(() => null);
+            if (data) {
+              const persistedUserInfo = { ...data, account_key: undefined };
+              localStorage.setItem('user_info', JSON.stringify(persistedUserInfo));
+            }
+            return;
+          }
+          localStorage.removeItem('user_info');
+        } catch (error) {}
+        window.location.replace('/login');
+      })();
+    </script>
+    <style>
+      @media (max-width: 768px) {
+        input,
+        select,
+        textarea {
+          font-size: 16px !important;
+        }
+      }
+
+      .mc-login-overlay {
+        position: fixed;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(15, 23, 42, 0.72);
+        backdrop-filter: blur(8px);
+        z-index: 9999;
+      }
+
+      .mc-login-overlay.is-visible {
+        display: flex;
+      }
+
+      .mc-login-dialog {
+        position: relative;
+        width: min(100%, 360px);
+        border-radius: 20px;
+        background: rgba(255, 255, 255, 0.96);
+        box-shadow: 0 24px 80px rgba(15, 23, 42, 0.28);
+        padding: 24px;
+        color: #0f172a;
+      }
+
+      .mc-login-title {
+        margin: 0 0 8px;
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 1.3;
+      }
+
+      .mc-login-desc {
+        margin: 0;
+        color: #475569;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+
+      .mc-login-qr-wrap {
+        margin: 20px auto 16px;
+        width: min(100%, 240px);
+        aspect-ratio: 1;
+        border-radius: 18px;
+        background: linear-gradient(145deg, #f8fafc, #e2e8f0);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+
+      .mc-login-qr {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: none;
+        background: #fff;
+      }
+
+      .mc-login-qr.is-visible {
+        display: block;
+      }
+
+      .mc-login-qr-placeholder {
+        padding: 0 20px;
+        text-align: center;
+        color: #64748b;
+        font-size: 13px;
+        line-height: 1.6;
+      }
+
+      .mc-login-status {
+        min-height: 24px;
+        margin-bottom: 18px;
+        color: #0f172a;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .mc-login-close {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        width: 36px;
+        height: 36px;
+        border: 0;
+        border-radius: 999px;
+        padding: 0;
+        background: #e2e8f0;
+        color: #0f172a;
+        font-size: 22px;
+        line-height: 1;
+        font-weight: 400;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+    </style>
+    <script>
+      (function () {
+        const PATCH_NAMESPACE = '__MEDIA_CRAWLER_LOGIN_PATCH__';
+        if (window[PATCH_NAMESPACE]) {
+          return;
+        }
+        window[PATCH_NAMESPACE] = true;
+
+        const baseFetch = window.fetch.bind(window);
+        const state = {
+          visible: false,
+          currentQrCode: '',
+          currentQrVersion: 0,
+          currentStateKey: 'idle:0',
+          dismissedStateKey: '',
+          hideTimer: null,
+          qrRequestVersion: 0,
+        };
+
+        function ensureModal() {
+          let overlay = document.getElementById('mc-login-overlay');
+          if (overlay) {
+            return overlay;
+          }
+
+          overlay = document.createElement('div');
+          overlay.id = 'mc-login-overlay';
+          overlay.className = 'mc-login-overlay';
+          overlay.innerHTML = [
+            '<div class="mc-login-dialog" role="dialog" aria-modal="true" aria-labelledby="mc-login-title">',
+            '  <button id="mc-login-close" type="button" class="mc-login-close" aria-label="关闭扫码弹窗">×</button>',
+            '  <h2 id="mc-login-title" class="mc-login-title">请扫码登录</h2>',
+            '  <p class="mc-login-desc">任务已启动，但当前平台需要先完成登录授权。</p>',
+            '  <div class="mc-login-qr-wrap">',
+            '    <img id="mc-login-qr" class="mc-login-qr" alt="扫码登录二维码" />',
+            '    <div id="mc-login-qr-placeholder" class="mc-login-qr-placeholder">正在等待服务器返回二维码...</div>',
+            '  </div>',
+            '  <div id="mc-login-status" class="mc-login-status">请稍候...</div>',
+            '</div>',
+          ].join('');
+          document.body.appendChild(overlay);
+
+          overlay.querySelector('#mc-login-close').addEventListener('click', function () {
+            hideModal({ rememberState: true });
+          });
+          overlay.addEventListener('click', function (event) {
+            if (event.target === overlay) {
+              hideModal({ rememberState: true });
+            }
+          });
+          return overlay;
+        }
+
+        function normalizeQrCode(value) {
+          if (!value || typeof value !== 'string') {
+            return '';
+          }
+          return value.startsWith('data:image') ? value : 'data:image/png;base64,' + value;
+        }
+
+        function setStatusText(text) {
+          const overlay = ensureModal();
+          const statusNode = overlay.querySelector('#mc-login-status');
+          statusNode.textContent = text || '等待扫码登录...';
+        }
+
+        function buildStateKey(loginState, qrVersion) {
+          return String(loginState || 'idle') + ':' + String(qrVersion || 0);
+        }
+
+        function clearDismissedState() {
+          state.dismissedStateKey = '';
+        }
+
+        function showModal() {
+          const overlay = ensureModal();
+          if (state.hideTimer) {
+            clearTimeout(state.hideTimer);
+            state.hideTimer = null;
+          }
+          overlay.classList.add('is-visible');
+          state.visible = true;
+        }
+
+        function clearQrCode() {
+          state.currentQrCode = '';
+          state.currentQrVersion = 0;
+          updateQrCode('');
+        }
+
+        function hideModal(options) {
+          const config = options || {};
+          const overlay = ensureModal();
+          overlay.classList.remove('is-visible');
+          state.visible = false;
+          if (config.rememberState) {
+            state.dismissedStateKey = state.currentStateKey;
+          }
+          if (config.clearQrCode) {
+            clearQrCode();
+          }
+        }
+
+        function updateQrCode(qrCode) {
+          const overlay = ensureModal();
+          const qrImage = overlay.querySelector('#mc-login-qr');
+          const placeholder = overlay.querySelector('#mc-login-qr-placeholder');
+          const normalized = normalizeQrCode(qrCode);
+
+          if (!normalized) {
+            qrImage.removeAttribute('src');
+            qrImage.classList.remove('is-visible');
+            placeholder.style.display = 'block';
+            return;
+          }
+
+          state.currentQrCode = normalized;
+          qrImage.src = normalized;
+          qrImage.classList.add('is-visible');
+          placeholder.style.display = 'none';
+        }
+
+        async function fetchQrCode(version) {
+          if (!version || version === state.currentQrVersion || version === state.qrRequestVersion) {
+            return;
+          }
+
+          state.qrRequestVersion = version;
+          try {
+            const response = await baseFetch('/api/crawler/qrcode', {
+              method: 'GET',
+              headers: {
+                'Content-Type': 'application/json'
+              }
+            });
+            if (!response.ok) {
+              return;
+            }
+
+            const payload = await response.json().catch(function () {
+              return null;
+            });
+            if (!payload || payload.version !== version || !payload.qr_code) {
+              return;
+            }
+
+            state.currentQrVersion = version;
+            updateQrCode(payload.qr_code);
+            if (state.dismissedStateKey !== state.currentStateKey && state.currentStateKey.startsWith('pending:')) {
+              showModal();
+            }
+          } catch (error) {
+          } finally {
+            if (state.qrRequestVersion === version) {
+              state.qrRequestVersion = 0;
+            }
+          }
+        }
+
+        function readStatusPayload(payload) {
+          if (!payload || typeof payload !== 'object') {
+            return null;
+          }
+          if (payload.crawler_status && typeof payload.crawler_status === 'object') {
+            return payload.crawler_status;
+          }
+          return payload;
+        }
+
+        function applyCrawlerStatus(payload) {
+          const status = readStatusPayload(payload);
+          if (!status) {
+            return;
+          }
+
+          const loginState = typeof status.login_state === 'string' ? status.login_state : 'idle';
+          const crawlerStatus = typeof status.status === 'string' ? status.status : 'idle';
+          const loginRequired = Boolean(status.login_required) || loginState === 'pending';
+          const loginMessage = typeof status.login_message === 'string' ? status.login_message : '';
+          const qrVersion = Number.isInteger(status.login_qr_code_version) ? status.login_qr_code_version : 0;
+          state.currentStateKey = buildStateKey(loginState, qrVersion);
+
+          if (!loginRequired && loginState === 'idle') {
+            clearDismissedState();
+          }
+
+          if (loginRequired && qrVersion > 0 && qrVersion !== state.currentQrVersion) {
+            void fetchQrCode(qrVersion);
+          } else if ((!loginRequired && loginState !== 'completed') || qrVersion === 0) {
+            clearQrCode();
+          }
+
+          if (crawlerStatus === 'running' && loginState === 'completed') {
+            setStatusText(loginMessage || '登录成功，任务继续执行中...');
+            if (state.dismissedStateKey !== state.currentStateKey) {
+              showModal();
+            }
+            state.hideTimer = window.setTimeout(function () {
+              hideModal({ clearQrCode: true, rememberState: true });
+            }, 1200);
+            return;
+          }
+
+          if (loginState === 'failed') {
+            setStatusText(loginMessage || '扫码登录失败，请关闭弹窗后重试。');
+            clearQrCode();
+            if (state.dismissedStateKey !== state.currentStateKey) {
+              showModal();
+            }
+            return;
+          }
+
+          if (loginRequired) {
+            if (!state.currentQrCode) {
+              updateQrCode('');
+            }
+            setStatusText(loginMessage || '请使用手机客户端扫码完成登录。');
+            if (state.dismissedStateKey !== state.currentStateKey) {
+              showModal();
+            }
+            return;
+          }
+
+          clearQrCode();
+          if (state.visible) {
+            hideModal({ clearQrCode: true });
+          }
+        }
+
+        function handleApiResponse(url, responseText) {
+          if (typeof url !== 'string') {
+            return;
+          }
+          if (!url.includes('/api/crawler/start') && !url.includes('/api/crawler/status')) {
+            return;
+          }
+
+          if (!responseText) {
+            return;
+          }
+
+          try {
+            const payload = JSON.parse(responseText);
+            applyCrawlerStatus(payload);
+          } catch (error) {}
+        }
+
+        const originalOpen = XMLHttpRequest.prototype.open;
+        const originalSend = XMLHttpRequest.prototype.send;
+
+        XMLHttpRequest.prototype.open = function (method, url) {
+          this.__mcRequestUrl = typeof url === 'string' ? url : '';
+          return originalOpen.apply(this, arguments);
+        };
+
+        XMLHttpRequest.prototype.send = function () {
+          this.addEventListener('load', function () {
+            handleApiResponse(this.__mcRequestUrl, this.responseText);
+          });
+          return originalSend.apply(this, arguments);
+        };
+
+        window.fetch = async function () {
+          const response = await baseFetch.apply(this, arguments);
+          try {
+            const request = arguments[0];
+            const requestUrl = typeof request === 'string' ? request : request && request.url;
+            if (
+              typeof requestUrl === 'string' &&
+              (requestUrl.includes('/api/crawler/start') || requestUrl.includes('/api/crawler/status'))
+            ) {
+              const clone = response.clone();
+              handleApiResponse(requestUrl, await clone.text());
+            }
+          } catch (error) {}
+          return response;
+        };
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-DvClRayq.js?v=20260323-auth-fix"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-OiBmsgXF.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

@@ -1,0 +1,18 @@
+# 默认：仓库所有文件都需要 @jiangqilong41-ops 审核
+*                                   @jiangqilong41-ops
+
+
+.github/workflows/**               @jiangqilong41-ops
+
+
+requirements.txt                   @jiangqilong41-ops
+pyproject.toml                     @jiangqilong41-ops
+Pipfile                            @jiangqilong41-ops
+package.json                       @jiangqilong41-ops
+package-lock.json                  @jiangqilong41-ops
+pnpm-lock.yaml                     @jiangqilong41-ops
+
+
+Dockerfile                         @jiangqilong41-ops
+docker/**                          @jiangqilong41-ops
+scripts/deploy/**                  @jiangqilong41-ops

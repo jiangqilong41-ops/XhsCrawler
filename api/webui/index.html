@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="description" content="小红书数据看板，用于查看小红书笔记与评论数据。">
+    <meta name="format-detection" content="telephone=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>小红书数据 - 数据看板</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script
+        src="https://cdn.jsdelivr.net/npm/vue@3.5.30/dist/vue.global.js"
+        integrity="sha384-S+8R5hZiuZW8+4Rc3x1CISNxf4/Znrnt8FKFuI6JYmfMLI37X3d+LKPDnprqWaTT"
+        crossorigin="anonymous"
+    ></script>
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+        integrity="sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw=="
+        crossorigin="anonymous"
+    >
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700;800&display=swap"
+        rel="stylesheet"
+    >
+    <script src="/html/js/Header.js?v=20260323-system-consistency"></script>
+    <script src="/html/js/toast-plugin.js?v=20231224"></script>
+    <style>
+        :root {
+            --neo-bg: #f8fafc;
+            --neo-ink: #0f172a;
+            --neo-muted: #64748b;
+            --neo-border: rgba(226, 232, 240, 0.9);
+            --neo-surface: rgba(255, 255, 255, 0.88);
+            --neo-primary: #2563eb;
+        }
+
+        [v-cloak] {
+            display: none !important;
+        }
+
+        html,
+        body {
+            min-height: 100%;
+            background: var(--neo-bg);
+            color: var(--neo-ink);
+            font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+        }
+
+        * {
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+
+        *::-webkit-scrollbar {
+            display: none;
+        }
+
+        .glass-card {
+            background: var(--neo-surface);
+            border: 1px solid var(--neo-border);
+            box-shadow: 0 20px 40px -32px rgba(15, 23, 42, 0.18);
+            backdrop-filter: blur(16px);
+        }
+
+        .filter-btn {
+            user-select: none;
+        }
+
+        .filter-btn.active {
+            background-color: #eff6ff;
+            color: var(--neo-primary);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+        }
+
+        .filter-btn:not(.active):hover {
+            background-color: rgba(241, 245, 249, 0.82);
+        }
+
+        .toolbar-select {
+            width: 100%;
+            min-height: 44px;
+            padding: 0.5rem 2rem 0.5rem 2rem;
+            border: 0;
+            border-radius: 0.75rem;
+            background: transparent;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #475569;
+            appearance: none;
+            outline: none;
+        }
+
+        .note-card {
+            background: rgba(255, 255, 255, 0.98);
+            border: 1px solid rgba(241, 245, 249, 1);
+            box-shadow: 0 2px 12px -4px rgba(15, 23, 42, 0.06);
+            transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+        }
+
+        .note-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(191, 219, 254, 0.95);
+            box-shadow: 0 12px 24px rgba(22, 93, 255, 0.15);
+        }
+
+        .note-card__body {
+            display: flex;
+            flex-direction: column;
+            gap: 0.95rem;
+            padding: 1rem;
+        }
+
+        .note-card__title-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.85rem;
+            padding-bottom: 0.85rem;
+            border-bottom: 1px solid rgba(241, 245, 249, 1);
+        }
+
+        .note-card__avatar-link {
+            display: block;
+            flex-shrink: 0;
+        }
+
+        .note-card__avatar,
+        .note-card__avatar-fallback {
+            width: 2.75rem;
+            height: 2.75rem;
+            border-radius: 0.9rem;
+            border: 1px solid rgba(226, 232, 240, 0.96);
+        }
+
+        .note-card__avatar {
+            object-fit: cover;
+        }
+
+        .note-card__avatar-fallback {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #dbeafe 0%, #e0f2fe 100%);
+            color: var(--neo-primary);
+        }
+
+        .note-card__title {
+            min-width: 0;
+            flex: 1;
+            font-size: 1rem;
+            font-weight: 700;
+            line-height: 1.55;
+            letter-spacing: -0.01em;
+            color: #0f172a;
+        }
+
+        .note-card__meta {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 0.82rem;
+            color: var(--neo-muted);
+        }
+
+        .note-card__author {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-width: 0;
+            font-weight: 600;
+            color: #475569;
+            transition: color 0.2s ease;
+        }
+
+        .note-card__author:hover {
+            color: var(--neo-primary);
+        }
+
+        .note-card__stats {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.85rem;
+            border-radius: 0.9rem;
+            border: 1px solid rgba(226, 232, 240, 0.95);
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+        }
+
+        .note-card__stat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.2rem;
+            min-width: 0;
+            justify-content: center;
+            white-space: normal;
+            text-align: center;
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: #475569;
+        }
+
+        .note-card__stat i {
+            font-size: 0.82rem;
+        }
+
+        .note-card__tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+        }
+
+        .note-card__tag {
+            display: inline-flex;
+            align-items: center;
+            border-radius: 9999px;
+            border: 1px solid rgba(191, 219, 254, 0.9);
+            background: #eff6ff;
+            padding: 0.3rem 0.68rem;
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: var(--neo-primary);
+        }
+
+        .note-card__actions {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding-top: 0.1rem;
+        }
+
+        .note-card__button {
+            min-height: 44px;
+            border-radius: 0.75rem;
+            font-size: 0.88rem;
+            font-weight: 600;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .note-card__button:hover {
+            transform: translateY(-1px);
+        }
+
+        .note-card__button--primary {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            box-shadow: 0 10px 20px -12px rgba(37, 99, 235, 0.58);
+        }
+
+        .note-card__button--primary:hover {
+            background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+        }
+
+        .note-card__button--secondary {
+            background: rgba(255, 255, 255, 1);
+            border: 1px solid rgba(203, 213, 225, 0.95);
+            color: #334155;
+        }
+
+        .note-card__button--secondary:hover {
+            border-color: rgba(148, 163, 184, 0.9);
+            background: rgba(248, 250, 252, 1);
+        }
+
+        .note-card__button--disabled {
+            cursor: not-allowed;
+            background: rgba(248, 250, 252, 1);
+            color: #94a3b8;
+            border-color: rgba(226, 232, 240, 0.96);
+            box-shadow: none;
+        }
+
+        .line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .line-clamp-3 {
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .drawer-enter-active,
+        .drawer-leave-active {
+            transition: opacity 0.2s ease;
+        }
+
+        .drawer-enter-from,
+        .drawer-leave-to {
+            opacity: 0;
+        }
+
+        @media (max-width: 768px) {
+            .note-card__body {
+                padding: 0.95rem;
+                gap: 0.82rem;
+            }
+
+            .note-card__title {
+                font-size: 0.95rem;
+            }
+
+            .note-card__stats {
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+                gap: 0.25rem;
+                padding: 0.65rem 0.5rem;
+            }
+
+            .note-card__stat {
+                gap: 0.15rem;
+                font-size: 0.68rem;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 min-h-screen font-sans antialiased text-slate-800">
+    <div id="app" v-cloak class="min-h-screen">
+        <header-component></header-component>
+
+        <main class="max-w-full mx-auto px-3 sm:px-4 lg:px-5 py-6">
+            <section>
+                <div class="mb-4 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                    <div class="flex-shrink-0 ml-4">
+                        <h1 class="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">
+                            小红书数据
+                        </h1>
+                        <p class="text-xs md:text-sm text-slate-500 mt-1">
+                            小红书笔记与评论数据看板
+                        </p>
+                    </div>
+
+                    <div class="w-full lg:w-auto flex-1 max-w-none lg:max-w-lg order-3 lg:order-2">
+                        <div class="relative group bg-white/80 backdrop-blur-md border border-slate-200/60 shadow-sm rounded-xl p-1 flex items-center">
+                            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                <i class="fas fa-search text-gray-400 group-focus-within:text-blue-500 transition-colors duration-200"></i>
+                            </div>
+                            <input
+                                v-model="xhsFilters.keyword"
+                                type="text"
+                                placeholder="搜索笔记标题、内容、作者昵称..."
+                                class="block w-full pl-10 pr-3 py-2.5 border-0 rounded-lg focus:outline-none text-sm min-h-[44px] bg-transparent"
+                                aria-label="搜索笔记标题、内容、作者昵称"
+                                @input="handleKeywordInput"
+                                @keydown.enter.prevent="applyFilters"
+                            >
+                        </div>
+                    </div>
+
+                    <div class="w-full lg:w-auto order-2 lg:order-3">
+                        <div class="bg-white/80 backdrop-blur-md border border-slate-200/60 shadow-sm rounded-xl p-1 flex flex-wrap md:flex-nowrap items-center gap-1">
+                            <div class="relative min-w-[140px] flex-1 md:flex-none">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
+                                    <i class="fas fa-location-dot text-xs"></i>
+                                </div>
+                                <select
+                                    :value="xhsFilters.region"
+                                    :disabled="isRegionFilterLocked"
+                                    class="toolbar-select text-slate-600 hover:bg-slate-100/80 cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-100/90 disabled:text-slate-400"
+                                    aria-label="地区筛选"
+                                    @change="handleRegionChange"
+                                >
+                                    <option v-if="!isRegionFilterLocked" value="">全部地区</option>
+                                    <option
+                                        v-for="region in availableRegions"
+                                        :key="region"
+                                        :value="region"
+                                    >
+                                        {{ region }}
+                                    </option>
+                                </select>
+                                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fas fa-chevron-down text-[10px]"></i>
+                                </div>
+                            </div>
+
+                            <div class="hidden md:block w-px h-5 bg-slate-200 mx-1"></div>
+
+                            <div class="relative min-w-[140px] flex-1 md:flex-none">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
+                                    <i class="fas fa-sliders-h text-xs"></i>
+                                </div>
+                                <select
+                                    :value="xhsFilters.sort"
+                                    class="toolbar-select text-slate-600 hover:bg-slate-100/80 cursor-pointer"
+                                    aria-label="排序方式"
+                                    @change="handleSortChange"
+                                >
+                                    <option
+                                        v-for="option in sortOptions"
+                                        :key="option.value"
+                                        :value="option.value"
+                                    >
+                                        {{ option.label }}
+                                    </option>
+                                </select>
+                                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fas fa-chevron-down text-[10px]"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="isLoading" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <div v-for="index in 6" :key="index" class="note-card rounded-xl overflow-hidden animate-pulse">
+                        <div class="p-4 border-b border-slate-50">
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-xl bg-slate-100"></div>
+                                <div class="flex-1 space-y-2">
+                                    <div class="h-4 rounded bg-slate-100 w-3/5"></div>
+                                    <div class="h-3 rounded bg-slate-100 w-2/5"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-4 pt-3 space-y-3">
+                            <div class="h-4 rounded bg-slate-100"></div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div class="h-14 rounded-xl bg-slate-100"></div>
+                                <div class="h-14 rounded-xl bg-slate-100"></div>
+                                <div class="h-14 rounded-xl bg-slate-100"></div>
+                            </div>
+                            <div class="flex gap-2">
+                                <div class="h-10 rounded-lg bg-slate-100 flex-1"></div>
+                                <div class="h-10 rounded-lg bg-slate-100 flex-1"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div
+                    v-else-if="xhsNotes.length === 0"
+                    class="bg-white border border-slate-200/80 shadow-sm rounded-xl p-6 sm:p-10 min-h-[360px] flex flex-col items-center justify-center"
+                >
+                    <div class="text-center max-w-lg mx-auto">
+                        <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-6 mx-auto">
+                            <i
+                                v-if="xhsFilters.keyword"
+                                class="fas fa-search-minus text-gray-400 text-2xl"
+                            ></i>
+                            <i
+                                v-else-if="hasToolbarFilters"
+                                class="fas fa-filter text-gray-400 text-2xl"
+                            ></i>
+                            <i
+                                v-else
+                                class="fas fa-inbox text-gray-400 text-2xl"
+                            ></i>
+                        </div>
+
+                        <h3 class="text-xl font-semibold text-gray-700 mb-4">
+                            <span v-if="xhsFilters.keyword">搜索无结果</span>
+                            <span v-else-if="hasToolbarFilters">筛选无数据</span>
+                            <span v-else>暂无数据记录</span>
+                        </h3>
+
+                        <div class="text-gray-500 mb-8 leading-relaxed space-y-2">
+                            <template v-if="xhsFilters.keyword">
+                                <p class="text-base mb-3">
+                                    没有找到包含
+                                    "<span class="font-semibold text-blue-600 bg-blue-50 px-2 py-1 rounded">{{ xhsFilters.keyword }}</span>"
+                                    的笔记数据
+                                </p>
+                            </template>
+                            <template v-else-if="xhsFilters.type === 'normal'">
+                                <p class="text-base mb-3">当前筛选条件下没有 <span class="font-semibold text-blue-600">图文笔记</span></p>
+                            </template>
+                            <template v-else-if="xhsFilters.region">
+                                <p class="text-base mb-3">当前筛选条件下没有作者或评论地区包含 <span class="font-semibold text-blue-600">{{ xhsFilters.region }}</span> 的笔记</p>
+                            </template>
+                            <template v-else>
+                                <p class="text-base mb-3">系统中还没有任何小红书笔记记录</p>
+                            </template>
+                            <p class="text-sm text-slate-500">你可以调整搜索词、切换类型或更换排序方式后重试。</p>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                            <button
+                                v-if="hasToolbarFilters"
+                                type="button"
+                                @click="resetFilters"
+                                class="px-5 py-2.5 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors duration-200 flex items-center justify-center font-medium"
+                            >
+                                <i class="fas fa-times mr-2"></i>
+                                清除筛选条件
+                            </button>
+                            <button
+                                type="button"
+                                @click="refreshDashboard"
+                                class="px-5 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors duration-200 flex items-center justify-center font-medium"
+                            >
+                                <i class="fas fa-refresh mr-2"></i>
+                                刷新数据
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <article
+                        v-for="note in xhsNotes"
+                        :key="note.note_id"
+                        class="note-card rounded-xl overflow-hidden"
+                    >
+                        <div class="note-card__body">
+                            <div class="note-card__title-row">
+                                <a
+                                    v-if="note.author_profile_url"
+                                    :href="note.author_profile_url"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="note-card__avatar-link"
+                                    title="打开作者主页"
+                                >
+                                    <img
+                                        v-if="note.avatar"
+                                        :src="note.avatar"
+                                        :alt="note.nickname || '作者头像'"
+                                        class="note-card__avatar"
+                                        loading="lazy"
+                                        referrerpolicy="no-referrer"
+                                    >
+                                    <div
+                                        v-else
+                                        class="note-card__avatar-fallback"
+                                    >
+                                        <i class="fas fa-user text-sm"></i>
+                                    </div>
+                                </a>
+                                <div
+                                    v-else
+                                    class="note-card__avatar-fallback shrink-0"
+                                >
+                                    <i class="fas fa-user text-sm"></i>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="note-card__title line-clamp-2">
+                                        {{ note.title || '未命名笔记' }}
+                                    </h3>
+                                    <p v-if="note.source_keyword" class="mt-1 text-xs text-slate-400 truncate">
+                                        来源关键词：{{ note.source_keyword }}
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="note-card__meta">
+                                <a
+                                    v-if="note.author_profile_url"
+                                    :href="note.author_profile_url"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="note-card__author"
+                                    title="打开作者主页"
+                                >
+                                    <i class="fas fa-user text-xs text-blue-500"></i>
+                                    <span class="truncate">@{{ note.nickname || '匿名作者' }}</span>
+                                </a>
+                                <div v-else class="note-card__author">
+                                    <i class="fas fa-user text-xs text-blue-500"></i>
+                                    <span class="truncate">@{{ note.nickname || '匿名作者' }}</span>
+                                </div>
+                                <span class="shrink-0">{{ formatDateTime(note.publish_time) }}</span>
+                            </div>
+
+                            <div class="note-card__stats">
+                                <div class="note-card__stat">
+                                    <i class="fas fa-heart text-rose-500"></i>
+                                    <span>{{ formatNumber(note.liked_count) }}</span>
+                                </div>
+                                <div class="note-card__stat">
+                                    <i class="fas fa-comments text-sky-500"></i>
+                                    <span>{{ formatNumber(note.comment_count) }}</span>
+                                </div>
+                                <div class="note-card__stat">
+                                    <i class="fas fa-bookmark text-emerald-600"></i>
+                                    <span>{{ formatNumber(note.collected_count) }}</span>
+                                </div>
+                                <div class="note-card__stat">
+                                    <i class="fas fa-share-nodes text-fuchsia-600"></i>
+                                    <span>{{ formatNumber(note.share_count) }}</span>
+                                </div>
+                                <div class="note-card__stat">
+                                    <i class="fas fa-location-dot text-teal-600"></i>
+                                    <span>{{ note.ip_location || '未知地区' }}</span>
+                                </div>
+                            </div>
+
+                            <div v-if="note.tags && note.tags.length > 0" class="note-card__tags">
+                                <span
+                                    v-for="tag in note.tags"
+                                    :key="tag"
+                                    class="note-card__tag"
+                                >
+                                    {{ tag }}
+                                </span>
+                            </div>
+
+                            <div class="note-card__actions">
+                                <a
+                                    :href="note.note_url || '#'"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="note-card__button note-card__button--primary inline-flex flex-1 items-center justify-center gap-2 px-4 py-3 text-white"
+                                >
+                                    <i class="fas fa-arrow-up-right-from-square text-xs"></i>
+                                    <span>查看原帖</span>
+                                </a>
+                                <button
+                                    type="button"
+                                    @click="openCommentDrawer(note)"
+                                    :disabled="!note.local_comment_count"
+                                    :class="note.local_comment_count
+                                        ? 'note-card__button note-card__button--secondary inline-flex flex-1 items-center justify-center gap-2 px-4 py-3'
+                                        : 'note-card__button note-card__button--secondary note-card__button--disabled inline-flex flex-1 items-center justify-center gap-2 px-4 py-3'"
+                                >
+                                    <i class="fas fa-comments text-xs text-blue-500"></i>
+                                    <span>{{ note.local_comment_count ? `查看评论 (${formatNumber(note.local_comment_count)})` : '暂无本地评论' }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+
+                <div v-if="hasMoreNotes" class="mt-8 text-center">
+                    <button
+                        type="button"
+                        class="py-2.5 px-6 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors"
+                        @click="loadMoreNotes"
+                        :disabled="isLoadingMore"
+                    >
+                        {{ isLoadingMore ? '加载中...' : '加载更多笔记' }}
+                        <i :class="['fas', isLoadingMore ? 'fa-spinner fa-spin' : 'fa-chevron-down', 'ml-1']"></i>
+                    </button>
+                </div>
+            </section>
+        </main>
+
+        <transition name="drawer">
+            <div v-if="commentDrawer.visible" class="fixed inset-0 z-[80]">
+                <div class="absolute inset-0 bg-slate-950/45 backdrop-blur-sm" @click="closeCommentDrawer"></div>
+                <aside class="absolute top-0 right-0 h-full w-full max-w-xl bg-white shadow-2xl border-l border-slate-200 flex flex-col">
+                    <div class="px-6 py-5 border-b border-slate-200">
+                        <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+                            <div class="min-w-0">
+                                <h2 class="text-xl font-bold text-slate-900 line-clamp-2">
+                                    {{ commentDrawer.title || '当前笔记评论' }}
+                                </h2>
+                                <div class="mt-3 flex items-center gap-3">
+                                    <p class="min-w-0 flex-1 text-sm text-slate-500">
+                                        共 {{ formatNumber(commentDrawer.total) }} 条评论
+                                    </p>
+                                    <div class="ml-auto shrink-0 pl-2 sm:pl-4">
+                                        <div class="relative w-[132px] sm:w-[140px]">
+                                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
+                                                <i class="fas fa-location-dot text-xs"></i>
+                                            </div>
+                                            <select
+                                                :value="commentDrawer.region"
+                                                class="toolbar-select text-slate-600 hover:bg-slate-100/80 cursor-pointer border border-slate-200 bg-white rounded-xl pr-8"
+                                                aria-label="评论地区筛选"
+                                                @change="handleCommentRegionChange"
+                                            >
+                                                <option value="">全部地区</option>
+                                                <option
+                                                    v-for="region in commentDrawer.regions"
+                                                    :key="region"
+                                                    :value="region"
+                                                >
+                                                    {{ region }}
+                                                </option>
+                                            </select>
+                                            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
+                                                <i class="fas fa-chevron-down text-[10px]"></i>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                @click="closeCommentDrawer"
+                                class="shrink-0 w-10 h-10 rounded-2xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-700"
+                            >
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+                        <div v-if="commentDrawer.loading" class="space-y-3">
+                            <div v-for="index in 3" :key="index" class="animate-pulse rounded-2xl border border-slate-100 p-4">
+                                <div class="h-4 bg-slate-200 rounded w-1/3"></div>
+                                <div class="mt-3 h-4 bg-slate-100 rounded"></div>
+                                <div class="mt-2 h-4 bg-slate-100 rounded w-5/6"></div>
+                            </div>
+                        </div>
+
+                        <div v-else-if="commentDrawer.comments.length === 0"
+                            class="h-full rounded-3xl border border-dashed border-slate-200 bg-slate-50 flex flex-col items-center justify-center text-center px-6 py-10">
+                            <div class="w-14 h-14 rounded-full bg-white text-slate-400 flex items-center justify-center shadow-sm">
+                                <i class="fas fa-comment-slash text-xl"></i>
+                            </div>
+                            <h3 class="mt-5 text-lg font-semibold text-slate-900">这条笔记还没有评论数据</h3>
+                            <p class="mt-2 text-sm leading-7 text-slate-500">
+                                当前 SQLite 快照里还没有这条笔记的评论正文。卡片上的评论数是原帖评论总量，不代表本地已经抓到评论内容。
+                            </p>
+                        </div>
+
+                        <div v-else class="space-y-6">
+                            <article
+                                v-for="comment in commentDrawer.comments"
+                                :key="comment.comment_id"
+                                :class="shouldIndentComment(comment)
+                                    ? 'ml-10'
+                                    : ''"
+                                class="flex items-start gap-4"
+                            >
+                                <div class="shrink-0">
+                                    <img
+                                        v-if="comment.avatar"
+                                        :src="comment.avatar"
+                                        :alt="comment.nickname || '评论头像'"
+                                        class="h-12 w-12 rounded-full object-cover ring-1 ring-slate-200"
+                                        loading="lazy"
+                                        referrerpolicy="no-referrer"
+                                    >
+                                    <div
+                                        v-else
+                                        class="h-12 w-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center ring-1 ring-slate-200"
+                                    >
+                                        <i class="fas fa-user text-sm"></i>
+                                    </div>
+                                </div>
+
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center justify-between gap-4">
+                                        <a
+                                            v-if="comment.author_profile_url"
+                                            :href="comment.author_profile_url"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="min-w-0 flex-1 text-[15px] leading-6 text-slate-500 truncate transition hover:text-rose-600"
+                                            title="打开评论用户主页"
+                                        >
+                                            {{ comment.nickname || '匿名评论用户' }}
+                                        </a>
+                                        <div
+                                            v-else
+                                            class="min-w-0 flex-1 text-[15px] leading-6 text-slate-500 truncate"
+                                        >
+                                            {{ comment.nickname || '匿名评论用户' }}
+                                        </div>
+                                        <div class="flex items-center gap-2 text-sm text-slate-400 shrink-0">
+                                            <span>{{ formatRelativeTime(comment.create_time) }}</span>
+                                            <span v-if="comment.ip_location">{{ comment.ip_location }}</span>
+                                        </div>
+                                    </div>
+                                    <p class="mt-1 text-[17px] leading-8 text-slate-900 whitespace-pre-wrap break-words">
+                                        {{ comment.content || '暂无评论内容' }}
+                                    </p>
+                                </div>
+                            </article>
+                        </div>
+                    </div>
+
+                    <div v-if="hasMoreComments" class="px-6 py-4 border-t border-slate-200 flex items-center justify-center gap-4">
+                        <button
+                            type="button"
+                            :disabled="commentDrawer.loadingMore"
+                            @click="loadMoreComments"
+                            class="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            <i :class="commentDrawer.loadingMore ? 'fas fa-spinner fa-spin text-xs' : 'fas fa-angles-down text-xs'"></i>
+                            <span>{{ commentDrawer.loadingMore ? '加载中...' : '加载更多评论' }}</span>
+                        </button>
+                    </div>
+                </aside>
+            </div>
+        </transition>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        const app = createApp({
+            data() {
+                return {
+                    apiBaseUrl: '/api',
+                    authToken: '',
+                    currentUser: null,
+                    isLoading: false,
+                    isLoadingMore: false,
+                    xhsSummary: {
+                        total_notes: 0,
+                        total_comments: 0,
+                        total_likes: 0,
+                        total_collects: 0,
+                        total_shares: 0,
+                        distinct_keywords: 0,
+                        latest_publish_time: 0,
+                    },
+                    xhsNotes: [],
+                    xhsFilters: {
+                        keyword: '',
+                        sourceKeyword: '',
+                        type: '',
+                        region: '',
+                        sort: 'latest',
+                    },
+                    availableRegions: [],
+                    sortOptions: [
+                        { label: '最新发布', value: 'latest' },
+                        { label: '最新采集', value: 'captured' },
+                        { label: '按点赞数', value: 'likes' },
+                        { label: '按评论数', value: 'comments' },
+                        { label: '按收藏数', value: 'collects' },
+                        { label: '按分享数', value: 'shares' },
+                    ],
+                    keywordDebounceTimer: null,
+                    pagination: {
+                        page: 1,
+                        pageSize: 12,
+                        total: 0,
+                        pages: 0,
+                    },
+                    commentDrawer: {
+                        visible: false,
+                        noteId: '',
+                        title: '',
+                        comments: [],
+                        regions: [],
+                        region: '',
+                        page: 1,
+                        pageSize: 20,
+                        total: 0,
+                        pages: 0,
+                        loading: false,
+                        loadingMore: false,
+                    },
+                };
+            },
+            computed: {
+                hasMoreNotes() {
+                    return this.pagination.page < this.pagination.pages;
+                },
+                hasRegionRestriction() {
+                    const regions = Array.isArray(this.currentUser?.region) ? this.currentUser.region : [];
+                    return regions.length > 0 && !regions.includes('all');
+                },
+                isRegionFilterLocked() {
+                    return this.hasRegionRestriction && this.availableRegions.length === 1;
+                },
+                hasActiveRegionFilter() {
+                    if (!this.xhsFilters.region) {
+                        return false;
+                    }
+                    if (this.isRegionFilterLocked && this.xhsFilters.region === this.availableRegions[0]) {
+                        return false;
+                    }
+                    return true;
+                },
+                hasToolbarFilters() {
+                    return Boolean(
+                        this.xhsFilters.keyword
+                        || this.xhsFilters.sourceKeyword
+                        || this.xhsFilters.type
+                        || this.hasActiveRegionFilter
+                        || this.xhsFilters.sort !== 'latest'
+                    );
+                },
+                hasMoreComments() {
+                    return this.commentDrawer.page < this.commentDrawer.pages;
+                },
+            },
+            mounted() {
+                this.initAuth().then((authenticated) => {
+                    if (!authenticated) {
+                        return;
+                    }
+                    this.refreshDashboard();
+                });
+            },
+            beforeUnmount() {
+                this.clearKeywordTimer();
+                this.setBodyLocked(false);
+            },
+            methods: {
+                clearAuthAndRedirectToLogin(message = '', delayMs = 0) {
+                    this.authToken = '';
+                    this.currentUser = null;
+                    try {
+                        localStorage.removeItem('user_info');
+                    } catch (error) {
+                        // ignore
+                    }
+
+                    if (message && this.$toast && this.$toast.warning) {
+                        this.$toast.warning(message);
+                    }
+
+                    const redirect = () => {
+                        window.location.href = '/login';
+                    };
+
+                    if (delayMs > 0) {
+                        window.setTimeout(redirect, delayMs);
+                    } else {
+                        redirect();
+                    }
+                },
+
+                async initAuth() {
+                    try {
+                        const response = await fetch('/api/login/me', {
+                            method: 'GET',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                        });
+                        if (!response.ok) {
+                            this.clearAuthAndRedirectToLogin('请先登录', 800);
+                            return false;
+                        }
+
+                        const data = await response.json();
+                        this.currentUser = {
+                            ...data,
+                            account_key: undefined,
+                        };
+                        this.authToken = 'cookie';
+                        localStorage.setItem('user_info', JSON.stringify(this.currentUser));
+                        return true;
+                    } catch (error) {
+                        this.clearAuthAndRedirectToLogin('请先登录', 800);
+                        return false;
+                    }
+                },
+
+                buildHeaders(extra = {}) {
+                    const headers = {};
+                    if (extra !== false) {
+                        headers['Content-Type'] = 'application/json';
+                        if (typeof extra === 'object') {
+                            Object.assign(headers, extra);
+                        }
+                    }
+                    return headers;
+                },
+
+                async apiRequest(url, options = {}) {
+                    const { method = 'GET', headers = {}, body, signal } = options;
+                    if (!this.authToken) {
+                        this.clearAuthAndRedirectToLogin('请先登录');
+                        throw new Error('请先登录');
+                    }
+
+                    const response = await fetch(url, {
+                        method,
+                        headers: this.buildHeaders(headers),
+                        body,
+                        signal,
+                    });
+
+                    const payload = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        const message = payload.detail || payload.message || `HTTP ${response.status}`;
+                        if (response.status === 401) {
+                            this.clearAuthAndRedirectToLogin(message);
+                        }
+                        throw new Error(message);
+                    }
+                    return payload;
+                },
+
+                async refreshDashboard() {
+                    this.closeCommentDrawer();
+                    await Promise.all([
+                        this.fetchSummary(),
+                        this.fetchRegions(),
+                        this.fetchNotes({ page: 1, append: false }),
+                    ]);
+                },
+
+                async fetchSummary() {
+                    const response = await this.apiRequest(`${this.apiBaseUrl}/xhs/summary`);
+                    this.xhsSummary = {
+                        ...this.xhsSummary,
+                        ...(response.data || {}),
+                    };
+                },
+
+                async fetchRegions() {
+                    try {
+                        const response = await this.apiRequest(`${this.apiBaseUrl}/xhs/regions`);
+                        this.availableRegions = Array.from(
+                            new Set(Array.isArray(response.data) ? response.data : [])
+                        );
+                        if (this.isRegionFilterLocked) {
+                            this.xhsFilters.region = this.availableRegions[0] || '';
+                            return;
+                        }
+                        if (
+                            this.xhsFilters.region
+                            && !this.availableRegions.includes(this.xhsFilters.region)
+                        ) {
+                            this.xhsFilters.region = '';
+                        }
+                    } catch (error) {
+                        console.error('加载地区列表失败:', error);
+                        this.availableRegions = [];
+                        this.xhsFilters.region = '';
+                    }
+                },
+
+                buildNotesQuery(page) {
+                    const params = new URLSearchParams({
+                        page: String(page),
+                        page_size: String(this.pagination.pageSize),
+                        sort: this.xhsFilters.sort || 'latest',
+                    });
+
+                    if (this.xhsFilters.keyword) {
+                        params.append('keyword', this.xhsFilters.keyword);
+                    }
+                    if (this.xhsFilters.sourceKeyword) {
+                        params.append('source_keyword', this.xhsFilters.sourceKeyword);
+                    }
+                    if (this.xhsFilters.type) {
+                        params.append('type', this.xhsFilters.type);
+                    }
+                    if (this.xhsFilters.region) {
+                        params.append('region', this.xhsFilters.region);
+                    }
+
+                    return params.toString();
+                },
+
+                async fetchNotes({ page = 1, append = false } = {}) {
+                    if (append) {
+                        this.isLoadingMore = true;
+                    } else {
+                        this.isLoading = true;
+                    }
+
+                    try {
+                        const query = this.buildNotesQuery(page);
+                        const response = await this.apiRequest(`${this.apiBaseUrl}/xhs/notes?${query}`);
+                        const rows = Array.isArray(response.data) ? response.data : [];
+
+                        if (append) {
+                            this.xhsNotes = [...this.xhsNotes, ...rows];
+                        } else {
+                            this.xhsNotes = rows;
+                        }
+
+                        this.pagination.page = response.page || page;
+                        this.pagination.pageSize = response.page_size || this.pagination.pageSize;
+                        this.pagination.total = response.total || 0;
+                        this.pagination.pages = response.pages || 0;
+                    } catch (error) {
+                        console.error('加载小红书笔记失败:', error);
+                        this.$toast.error(`加载笔记失败: ${error.message}`);
+                        if (!append) {
+                            this.xhsNotes = [];
+                            this.pagination.total = 0;
+                            this.pagination.pages = 0;
+                            this.pagination.page = 1;
+                        }
+                    } finally {
+                        this.isLoading = false;
+                        this.isLoadingMore = false;
+                    }
+                },
+
+                clearKeywordTimer() {
+                    if (this.keywordDebounceTimer) {
+                        window.clearTimeout(this.keywordDebounceTimer);
+                        this.keywordDebounceTimer = null;
+                    }
+                },
+
+                handleKeywordInput() {
+                    this.clearKeywordTimer();
+                    this.keywordDebounceTimer = window.setTimeout(() => {
+                        this.applyFilters();
+                    }, 320);
+                },
+
+                async handleSortChange(event) {
+                    const nextSort = event?.target?.value || 'latest';
+                    if (this.xhsFilters.sort === nextSort) {
+                        return;
+                    }
+                    this.xhsFilters.sort = nextSort;
+                    await this.applyFilters();
+                },
+
+                async handleRegionChange(event) {
+                    if (this.isRegionFilterLocked) {
+                        return;
+                    }
+                    const nextRegion = event?.target?.value || '';
+                    if (this.xhsFilters.region === nextRegion) {
+                        return;
+                    }
+                    this.xhsFilters.region = nextRegion;
+                    await this.applyFilters();
+                },
+
+                async applyFilters() {
+                    this.clearKeywordTimer();
+                    await this.fetchNotes({ page: 1, append: false });
+                },
+
+                async resetFilters() {
+                    this.clearKeywordTimer();
+                    this.xhsFilters = {
+                        keyword: '',
+                        sourceKeyword: '',
+                        type: '',
+                        region: this.isRegionFilterLocked ? (this.availableRegions[0] || '') : '',
+                        sort: 'latest',
+                    };
+                    await this.fetchNotes({ page: 1, append: false });
+                },
+
+                async loadMoreNotes() {
+                    if (!this.hasMoreNotes || this.isLoadingMore) {
+                        return;
+                    }
+                    await this.fetchNotes({ page: this.pagination.page + 1, append: true });
+                },
+
+                async openCommentDrawer(note) {
+                    if (!note.local_comment_count) {
+                        this.$toast.warning('当前本地库还没有这条笔记的评论正文');
+                        return;
+                    }
+                    this.commentDrawer.visible = true;
+                    this.commentDrawer.noteId = note.note_id;
+                    this.commentDrawer.title = note.title || '当前笔记评论';
+                    this.commentDrawer.comments = [];
+                    this.commentDrawer.regions = [];
+                    this.commentDrawer.region = '';
+                    this.commentDrawer.page = 1;
+                    this.commentDrawer.total = 0;
+                    this.commentDrawer.pages = 0;
+                    this.setBodyLocked(true);
+                    await this.fetchComments({ page: 1, append: false });
+                },
+
+                closeCommentDrawer() {
+                    this.commentDrawer.visible = false;
+                    this.commentDrawer.noteId = '';
+                    this.commentDrawer.title = '';
+                    this.commentDrawer.comments = [];
+                    this.commentDrawer.regions = [];
+                    this.commentDrawer.region = '';
+                    this.commentDrawer.page = 1;
+                    this.commentDrawer.total = 0;
+                    this.commentDrawer.pages = 0;
+                    this.commentDrawer.loading = false;
+                    this.commentDrawer.loadingMore = false;
+                    this.setBodyLocked(false);
+                },
+
+                async fetchComments({ page = 1, append = false } = {}) {
+                    if (!this.commentDrawer.noteId) {
+                        return;
+                    }
+
+                    if (append) {
+                        this.commentDrawer.loadingMore = true;
+                    } else {
+                        this.commentDrawer.loading = true;
+                    }
+
+                    try {
+                        const params = new URLSearchParams({
+                            page: String(page),
+                            page_size: String(this.commentDrawer.pageSize),
+                        });
+                        if (this.commentDrawer.region) {
+                            params.append('region', this.commentDrawer.region);
+                        }
+                        const response = await this.apiRequest(
+                            `${this.apiBaseUrl}/xhs/notes/${encodeURIComponent(this.commentDrawer.noteId)}/comments?${params.toString()}`
+                        );
+                        const rows = Array.isArray(response.data) ? response.data : [];
+                        if (append) {
+                            this.commentDrawer.comments = [...this.commentDrawer.comments, ...rows];
+                        } else {
+                            this.commentDrawer.comments = rows;
+                        }
+                        this.commentDrawer.regions = Array.isArray(response.regions) ? response.regions : [];
+                        this.commentDrawer.page = response.page || page;
+                        this.commentDrawer.pageSize = response.page_size || this.commentDrawer.pageSize;
+                        this.commentDrawer.total = response.total || 0;
+                        this.commentDrawer.pages = response.pages || 0;
+                    } catch (error) {
+                        console.error('加载评论失败:', error);
+                        this.$toast.error(`加载评论失败: ${error.message}`);
+                    } finally {
+                        this.commentDrawer.loading = false;
+                        this.commentDrawer.loadingMore = false;
+                    }
+                },
+
+                async loadMoreComments() {
+                    if (!this.hasMoreComments || this.commentDrawer.loadingMore) {
+                        return;
+                    }
+                    await this.fetchComments({ page: this.commentDrawer.page + 1, append: true });
+                },
+
+                async handleCommentRegionChange(event) {
+                    const nextRegion = event?.target?.value || '';
+                    if (this.commentDrawer.region === nextRegion) {
+                        return;
+                    }
+                    this.commentDrawer.region = nextRegion;
+                    await this.fetchComments({ page: 1, append: false });
+                },
+
+                shouldIndentComment(comment) {
+                    const parentCommentId = String(comment?.parent_comment_id || '').trim();
+                    if (!parentCommentId || parentCommentId === '0') {
+                        return false;
+                    }
+
+                    return this.commentDrawer.comments.some(
+                        (item) => String(item?.comment_id || '').trim() === parentCommentId
+                    );
+                },
+
+                setBodyLocked(locked) {
+                    document.body.style.overflow = locked ? 'hidden' : '';
+                },
+
+                formatNumber(value) {
+                    const number = Number(value || 0);
+                    if (!Number.isFinite(number)) {
+                        return '0';
+                    }
+                    return new Intl.NumberFormat('zh-CN').format(number);
+                },
+
+                formatDateTime(timestamp) {
+                    const numericValue = Number(timestamp || 0);
+                    if (!Number.isFinite(numericValue) || numericValue <= 0) {
+                        return '—';
+                    }
+                    const date = new Date(numericValue);
+                    if (Number.isNaN(date.getTime())) {
+                        return '—';
+                    }
+                    const year = date.getFullYear();
+                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                    const day = String(date.getDate()).padStart(2, '0');
+                    const hour = String(date.getHours()).padStart(2, '0');
+                    const minute = String(date.getMinutes()).padStart(2, '0');
+                    return `${year}-${month}-${day} ${hour}:${minute}`;
+                },
+
+                formatRelativeTime(timestamp) {
+                    const numericValue = Number(timestamp || 0);
+                    if (!Number.isFinite(numericValue) || numericValue <= 0) {
+                        return '刚刚';
+                    }
+
+                    const now = Date.now();
+                    const diff = Math.max(now - numericValue, 0);
+                    const minute = 60 * 1000;
+                    const hour = 60 * minute;
+                    const day = 24 * hour;
+
+                    if (diff < minute) {
+                        return '刚刚';
+                    }
+                    if (diff < hour) {
+                        return `${Math.floor(diff / minute)}分钟前`;
+                    }
+                    if (diff < day) {
+                        return `${Math.floor(diff / hour)}小时前`;
+                    }
+                    if (diff < 30 * day) {
+                        return `${Math.floor(diff / day)}天前`;
+                    }
+
+                    return this.formatDateTime(numericValue).slice(0, 10);
+                },
+            },
+        });
+
+        app.component('header-component', HeaderComponent);
+        app.use(ToastPlugin);
+        app.mount('#app');
+    </script>
+</body>
+
+</html>
