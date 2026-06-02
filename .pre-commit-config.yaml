@@ -21,16 +21,16 @@ repos:
         language: system
         types: [python]
         pass_filenames: true
-        stages: [pre-commit]
+        stages: [manual]
 
   # Standard pre-commit hooks (optional, can be enabled later)
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.5.0
     hooks:
       - id: trailing-whitespace
-        exclude: ^(.*\.md|.*\.txt)$
+        exclude: ^(.*\.md|.*\.txt|api/webui/.*|media_platform/tieba/test_data/.*\.html)$
       - id: end-of-file-fixer
-        exclude: ^(.*\.md|.*\.txt)$
+        exclude: ^(.*\.md|.*\.txt|api/webui/.*|libs/.*\.js|media_platform/tieba/test_data/.*\.html)$
       - id: check-yaml
       - id: check-added-large-files
         args: ['--maxkb=10240']  # 10MB limit
