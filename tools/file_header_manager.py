@@ -256,8 +256,15 @@ def main():
         # Assume this script is in tools/ directory
         project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+    if args.check:
+        mode = "CHECK"
+    elif args.dry_run:
+        mode = "DRY RUN"
+    else:
+        mode = "UPDATE"
+
     print(f"Project root: {project_root}")
-    print(f"Mode: {'DRY RUN' if args.dry_run else 'UPDATE'}")
+    print(f"Mode: {mode}")
     print("-" * 60)
 
     # Get list of files to process
